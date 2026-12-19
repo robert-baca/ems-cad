@@ -1,6 +1,44 @@
 import { useState, useEffect } from 'react';
 import { sendPtNote, viewPtNote, updatePtNote, deletePtNote, mergePtNote } from '../../services/api';
 import LicenseScanner from './LicenseScanner';
+import { makeOrigamiQr, LINK_TTL_MS } from '../../lib/origamiQr';
+
+// Full-screen QR for a Six Flags iPad's camera: opens the /to-origami copy
+// page with this note's fields (see lib/origamiQr.js). Built on the phone.
+function OrigamiQr({ fields, onClose }) {
+  const [qr, setQr] = useState(null);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    makeOrigamiQr(fields).then(setQr).catch(err => setError(err.message || 'Could not make the QR code.'));
+  }, [fields]);
+  return (
+    <div className="fixed inset-0 z-50 bg-white flex flex-col max-w-md mx-auto">
+      <div className="flex items-center justify-between px-4 pt-[calc(0.75rem+env(safe-area-inset-top))] pb-3 border-b border-gray-200 flex-shrink-0">
+        <span className="text-gray-900 font-bold text-base">📋 QR for Origami</span>
+        <button onClick={onClose} className="text-gray-500 w-11 h-11 flex items-center justify-center rounded text-xl">×</button>
+      </div>
+      <div className="flex-1 overflow-y-auto p-5 flex flex-col items-center justify-center gap-4">
+        {error ? (
+          <p className="text-red-700 text-sm text-center">{error}</p>
+        ) : qr ? (
+          // The SVG is generated locally by zxing from our own link, not user HTML.
+          <div className="w-full max-w-[22rem] aspect-square [&>svg]:w-full [&>svg]:h-full"
+            dangerouslySetInnerHTML={{ __html: qr.svg }} />
+        ) : (
+          <p className="text-gray-500 text-sm">Making QR code…</p>
+        )}
+        <ol className="text-gray-700 text-sm space-y-1 list-decimal pl-5 self-stretch">
+          <li>Open the <b>Camera</b> on the Six Flags iPad and point it at this code.</li>
+          <li>Tap the link that pops up.</li>
+          <li>Put Origami beside it in Split View, then tap a field to copy and paste it in.</li>
+        </ol>
+        <p className="text-gray-500 text-xs text-center">
+          The patient info is in the code itself, not on our server. The link stops working after {LINK_TTL_MS / 3600000} hours. The 🎙 Listening report isn't included.
+        </p>
+      </div>
+    </div>
+  );
+}
 
 // Patient handoff notes between medics. This is protected health
 // information: it's only ever held in memory here (never localStorage or
@@ -8,7 +46,7 @@ import LicenseScanner from './LicenseScanner';
 // the medic it went to -- even after the shift ends -- and deletes it 24h
 // after sending.
 
-const FIELDS = [
+export const FIELDS = [
   { key: 'name',        label: 'Name',            placeholder: 'Last, First' },
   { key: 'dob',         label: 'DOB',             placeholder: 'MM/DD/YYYY', inputMode: 'numeric' },
   { key: 'age',         label: 'Age',             placeholder: 'e.g. 34', inputMode: 'numeric' },
@@ -266,6 +304,7 @@ function NoteView({ note, others, myUnit, units, myActiveCall, onBack, onViewed,
   const [intoId, setIntoId] = useState('');
   const [removeAfter, setRemoveAfter] = useState(true);
   const [mergeBusy, setMergeBusy] = useState(false);
+  const [showQr, setShowQr] = useState(false);
 
   // Folding this note into another of yours (e.g. one sent to you into the
   // one you started) so the patient is one report. The server does the
@@ -450,6 +489,12 @@ function NoteView({ note, others, myUnit, units, myActiveCall, onBack, onViewed,
           </button>
         ))}
         {!picking && (
+          <button onClick={() => setShowQr(true)}
+            className="w-full py-3 rounded-xl bg-gray-700 active:bg-gray-600 text-white font-semibold text-sm">
+            📋 QR for Origami iPad
+          </button>
+        )}
+        {!picking && (
           <button onClick={() => { setEditing(true); setViewError(''); }}
             className="w-full py-3 rounded-xl bg-gray-700 active:bg-gray-600 text-white font-semibold text-sm">
             ✏️ Edit / add ID info
@@ -467,6 +512,7 @@ function NoteView({ note, others, myUnit, units, myActiveCall, onBack, onViewed,
         </button>
         </>}
       </div>
+      {showQr && <OrigamiQr fields={note.fields} onClose={() => setShowQr(false)} />}
     </>
   );
 }

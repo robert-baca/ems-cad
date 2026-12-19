@@ -7,6 +7,7 @@ import DispatcherDashboard from './pages/DispatcherDashboard';
 import WayfindingAdmin from './pages/WayfindingAdmin';
 import DisplayBoard from './pages/DisplayBoard';
 import CrewMobile from './pages/CrewMobile';
+import OrigamiCopy from './pages/OrigamiCopy';
 
 // `allow` restricts the route to specific roles — without it, any logged-in
 // session could land on e.g. /dispatcher with the wrong role (say, a crew
@@ -60,6 +61,9 @@ export default function App() {
         }
       />
       <Route path="/display" element={<DisplayBoard />} />
+      {/* Public on purpose: opened on a Six Flags iPad from a PT note's QR.
+          The data is in the link's #fragment, never sent here. */}
+      <Route path="/to-origami" element={<OrigamiCopy />} />
       <Route
         path="/wayfinding"
         element={
